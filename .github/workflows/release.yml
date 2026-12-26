@@ -1,0 +1,133 @@
+name: Windows release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  build:
+    if: github.event.deleted == false
+    runs-on: windows-2025
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      commit: ${{ steps.validate.outputs.commit }}
+    steps:
+      - name: Require a stable version tag
+        run: |
+          if ($env:GITHUB_REF_NAME -cnotmatch '\Av(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}\z') {
+            throw 'Expected a tag of the form vX.Y.Z'
+          }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Match every workspace package to the tag before installing build tools
+        id: validate
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $meta = cargo metadata --locked --offline --no-deps --format-version 1 | ConvertFrom-Json
+          if (!$meta.packages.Count -or $meta.packages.Count -ne $meta.workspace_members.Count) {
+            throw 'Incomplete Cargo workspace metadata'
+          }
+          foreach ($package in $meta.packages) {
+            if ("v$($package.version)" -cne $env:GITHUB_REF_NAME) {
+              throw "Tag does not match $($package.name) $($package.version)"
+            }
+          }
+          python -I -c "import sys; sys.exit('Python 3.11+ required' if sys.version_info < (3, 11) else 0)"
+          "commit=$(git rev-parse HEAD)" >> $env:GITHUB_OUTPUT
+      - run: ./.github/scripts/Initialize-Windows.ps1 -InstallToolchain
+      - run: cargo fmt --all -- --check
+      - run: cargo fetch --locked --target x86_64-pc-windows-msvc
+      - run: cargo clippy --workspace --all-targets --release --locked
+      - run: cargo test --workspace --release --locked
+      - run: cargo build --release --locked
+      - run: ./scripts/release/Package.ps1 -Tag $env:GITHUB_REF_NAME -OutDir "$env:RUNNER_TEMP\dist"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        with:
+          name: windows-x64-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/dist/WCH-BLE-Setup.exe
+            ${{ runner.temp }}/dist/WCH-BLE-Analyzer-${{ github.ref_name }}-windows-x64.zip
+            ${{ runner.temp }}/dist/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  publish:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          digest-mismatch: error
+          merge-multiple: true
+          path: dist
+      - name: Verify the files, upload a draft and publish only after GitHub confirms each digest
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT: ${{ needs.build.outputs.commit }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $tag = $env:GITHUB_REF_NAME
+          $repo = "repos/$env:GH_REPO"
+          $files = 'WCH-BLE-Setup.exe', "WCH-BLE-Analyzer-$tag-windows-x64.zip", 'SHA256SUMS.txt'
+          $sums = Get-Content -LiteralPath SHA256SUMS.txt
+          if ($sums.Count -ne 2) { throw 'Expected two checksums' }
+          $digests = @{}
+          foreach ($file in $files) {
+            if (!(Get-Item -LiteralPath $file).Length) { throw "Empty asset: $file" }
+            $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
+            if ($file -ne 'SHA256SUMS.txt' -and "$hash  $file" -notin $sums) {
+              throw "Checksum mismatch: $file"
+            }
+            $digests[$file] = "sha256:$hash"
+          }
+          function Confirm-ReleaseTag {
+            $sha = gh api "$repo/commits/tags/$tag" --jq .sha
+            if ($sha -cne $env:COMMIT) { throw 'Release tag changed since checkout' }
+          }
+          Confirm-ReleaseTag
+          $existing = gh api "$repo/releases?per_page=100" --paginate --jq '.[].tag_name'
+          if ($tag -cin $existing) { throw 'A release or draft already exists for this tag' }
+          $notes = @"
+          Unofficial Windows x64 build for passive BLE 1M advertising capture on channels 37–39 with the official WCH driver. The installer and executables are unsigned.
+
+          The installed GUI and CLI check GitHub Releases on launch at most once a day. Updates download in the background and apply after both programs exit. The updater trusts GitHub HTTPS, the publisher account and the SHA-256 digest GitHub reports for the asset. Set WCH_BLE_NO_UPDATE=1 to opt out. The portable ZIP does not update itself.
+
+          Both executables statically link libusb 1.0.27 (LGPL-2.1-or-later). You may modify them for your own use and reverse engineer them to debug those modifications. See notices/RELINK.md in the package and [the corresponding source at this tag]($env:GITHUB_SERVER_URL/$env:GH_REPO/tree/$tag).
+          "@
+          gh release create $tag @files --verify-tag --draft --target $env:COMMIT --title "WCH BLE Analyzer $tag" --notes $notes
+          $id = gh release view $tag --json databaseId --jq .databaseId
+          $draft = gh api "$repo/releases/$id" | ConvertFrom-Json
+          if (!$draft.draft -or $draft.tag_name -cne $tag -or $draft.assets.Count -ne 3) {
+            throw 'Unexpected release draft'
+          }
+          foreach ($file in $files) {
+            $asset = $draft.assets | Where-Object name -CEQ $file
+            if ($asset.state -ne 'uploaded' -or $asset.digest -ne $digests[$file]) {
+              throw "Missing or invalid uploaded asset: $file"
+            }
+          }
+          Confirm-ReleaseTag
+          gh api --method PATCH "$repo/releases/$id" -F draft=false --jq .html_url

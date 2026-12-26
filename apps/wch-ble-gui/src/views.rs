@@ -1,0 +1,10 @@
+pub(crate) mod analytics;
+mod capture;
+mod device_detail;
+mod device_list;
+mod history;
+pub(crate) mod inspection;
+mod overview;
+mod packet_tools;
+pub(crate) mod plot;
+mod settings;

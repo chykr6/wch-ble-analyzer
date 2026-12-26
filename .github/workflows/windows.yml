@@ -1,0 +1,40 @@
+name: Windows MSVC
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline:
+    runs-on: windows-2025
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check stable Rust, MSVC and compile a shader
+        run: ./.github/scripts/Initialize-Windows.ps1 -InstallToolchain
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets --release --locked
+      - run: cargo test --workspace --release --locked
+      - name: Verify translations and language fallback
+        run: |
+          cargo test -p wch-ble-gui --release --locked i18n::tests | Tee-Object -Variable results
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($case in 'keys_parameters_and_usage', 'system_language_and_fallback') {
+            if (-not ($results -match "^test i18n::tests::${case} \.\.\. ok$")) {
+              throw "Translation test did not run successfully: $case"
+            }
+          }
+      - run: cargo build --release --locked

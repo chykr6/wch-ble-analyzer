@@ -1,0 +1,91 @@
+# Rebuilding with your own compatible libusb
+
+The two Windows x64 programs in v@VERSION@ use the C sources packaged
+inside libusb1-sys 0.7.0. The library is libusb 1.0.27, distributed here
+under LGPL 2.1 with the option to use any later version. See [the full
+license](LGPL-2.1.txt), particularly Section 6. You may modify the programs
+for your own use and reverse engineer them to debug those modifications.
+The Rust wrapper is MIT-licensed. The library is linked statically, so a
+replacement DLL alone will have no effect.
+
+## Obtain the matching sources
+
+Keep the extracted release directory intact. Obtain the complete matching
+[application source archive](https://github.com/chykr6/wch-ble-analyzer/archive/refs/tags/v@VERSION@.zip)
+from [this release](https://github.com/chykr6/wch-ble-analyzer/releases/tag/v@VERSION@),
+or use the tag checkout below. The archive includes the application source,
+locales, manifests and Cargo.lock. The source in
+sources/libusb1-sys-0.7.0.crate includes the library as built, its headers,
+platform backends, license, Rust glue and build.rs. No project changes have
+been made to the bundled C library.
+
+Use Windows x64 with PowerShell 7, Windows tar, Git (if cloning), rustup
+with stable Rust MSVC supporting edition 2024, Visual Studio C++ Build
+Tools with Desktop development with C++ and a Windows SDK containing
+x64 fxc.exe. Cargo downloads other dependencies pinned in Cargo.lock on
+the initial fetch. No analyzer, manufacturer driver or firmware is needed
+to rebuild. Use a fresh private copy. Do not edit Cargo's global cache.
+
+## Prepare a private checkout
+
+Start PowerShell in the extracted Windows package directory containing
+the notices folder. The commands use a new subdirectory for the checkout.
+If you downloaded the zip, extract its workspace to the same location
+in place of the clone step.
+
+~~~powershell
+$ErrorActionPreference = 'Stop'
+$archive = (Resolve-Path 'notices/sources/libusb1-sys-0.7.0.crate').Path
+$row = Import-Csv 'notices/DEPENDENCIES.tsv' -Delimiter ([char]9) |
+    Where-Object name -eq 'libusb1-sys'
+if ($row.version -ne '0.7.0' -or (Get-FileHash $archive -Algorithm SHA256).Hash -ne $row.crate_sha256) {
+    throw 'Source archive mismatch'
+}
+git clone --branch v@VERSION@ --depth 1 https://github.com/chykr6/wch-ble-analyzer.git relink-work
+if ($LASTEXITCODE) { throw 'Checkout failed' }
+Set-Location relink-work
+$env:RUSTUP_TOOLCHAIN = 'stable-x86_64-pc-windows-msvc'
+$env:CARGO_TARGET_DIR = Join-Path $PWD 'relink-target'
+$sdk = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Windows Kits/10/bin'
+$fxc = Get-ChildItem "$sdk/*/x64/fxc.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+if (!$fxc) { throw 'Install the Windows SDK or select an installed x64 fxc.exe' }
+$env:GPUI_FXC_PATH = $fxc.FullName
+cargo fetch --locked --target x86_64-pc-windows-msvc
+if ($LASTEXITCODE) { throw 'Dependency fetch failed' }
+tar -xzf $archive
+if ($LASTEXITCODE) { throw 'Source extraction failed' }
+~~~
+
+## Edit and rebuild
+
+Edit the library under libusb1-sys-0.7.0/libusb/libusb, for example core.c
+or os/windows_winusb.c. Keep its interface compatible and the wrapper's
+Cargo version at 0.7.0. Adjust the wrapper's build.rs if you add source files.
+For a check, add a distinctive marker to an existing retained string in
+core.c and look for it in both executables after linking.
+
+Run the following once in this private checkout. The patch selects the
+local package. The first cargo tree updates this checkout's lockfile for
+the path override. Verify its output names the local directory. Review
+Cargo.lock for unrelated changes before proceeding. The release build
+then uses that updated lockfile offline.
+
+~~~powershell
+@'
+
+[patch.crates-io]
+libusb1-sys = { path = "libusb1-sys-0.7.0" }
+'@ | Add-Content Cargo.toml -Encoding utf8
+cargo tree --offline --target x86_64-pc-windows-msvc -i libusb1-sys
+if ($LASTEXITCODE) { throw 'Local override failed' }
+~~~
+
+~~~powershell
+cargo build --workspace --release --locked --offline
+if ($LASTEXITCODE) { throw 'Build failed' }
+Get-FileHash "$env:CARGO_TARGET_DIR/release/wch-ble.exe", "$env:CARGO_TARGET_DIR/release/wch-ble-gui.exe"
+~~~
+
+The rebuilt programs are in relink-target/release. To rebuild again,
+use a fresh CARGO_TARGET_DIR so changes to the C files are picked up.
+Keep the tag, original source archive, license texts and your changes.

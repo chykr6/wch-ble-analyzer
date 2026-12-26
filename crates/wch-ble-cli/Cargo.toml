@@ -1,0 +1,18 @@
+[package]
+name = "wch-ble-cli"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[dependencies]
+ctrlc="3.4"
+wch-ble-core={path="../wch-ble-core"}
+serde_json="1"
+anyhow="1"
+clap={version="4",features=["derive"]}
+[[bin]]
+name="wch-ble"
+path="src/main.rs"
+
+[dev-dependencies]
+tempfile="3"

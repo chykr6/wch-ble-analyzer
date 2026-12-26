@@ -1,0 +1,10 @@
+target/
+*.pcap
+*.blemn
+*.wchs
+*.seg
+**/wch-*/CURRENT
+**/wch-*/owner.lock
+**/wch-*/closed
+*.exe
+*.SYS

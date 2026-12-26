@@ -1,0 +1,29 @@
+// GPUI 0.3.0 loads icon group 1 when registering its Windows window class.
+1 ICON "wch-ble.ico"
+
+1 VERSIONINFO
+FILEVERSION {numbers}
+PRODUCTVERSION {numbers}
+FILEFLAGSMASK 0x3f
+FILEFLAGS 0
+FILEOS 0x00040004
+FILETYPE 1
+FILESUBTYPE 0
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "{description}\0"
+            VALUE "FileVersion", "{version}\0"
+            VALUE "InternalName", "{bin}\0"
+            VALUE "OriginalFilename", "{bin}.exe\0"
+            VALUE "ProductName", "WCH BLE Analyzer\0"
+            VALUE "ProductVersion", "{version}\0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

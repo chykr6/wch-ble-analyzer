@@ -1,0 +1,64 @@
+WCH BLE Analyzer v@VERSION@ for Windows x64
+Third-party software and data
+
+Both wch-ble.exe and wch-ble-gui.exe statically link libusb 1.0.27.
+The library and its use are covered by the GNU Lesser General Public
+License, version 2.1 or later. See LGPL-2.1.txt, libusb/AUTHORS in
+LICENSES.txt and the original copyright notices in the included source.
+You may modify the programs for your own use and reverse engineer them
+to debug those modifications. See RELINK.md for source and rebuild steps.
+
+The corresponding application source, including Cargo.lock, is available
+on the same release page under Source code at
+https://github.com/chykr6/wch-ble-analyzer/releases/tag/v@VERSION@
+
+The two original source archives under sources/ are gzip-compressed tar
+files, with SHA-256 values listed in DEPENDENCIES.tsv.
+
+* libusb1-sys-0.7.0.crate includes the MIT Rust binding and build script
+  plus the unmodified vendored C library under libusb/ (LGPL-2.1-or-later).
+* option-ext-0.2.0.crate is the complete source of option-ext. Its source
+  is governed by the Mozilla Public License 2.0. See its LICENSE.txt in
+  the archive and the matching entry in LICENSES.txt.
+
+Inventory
+
+DEPENDENCIES.tsv lists @COUNT@ crates in the locked x86_64-pc-windows-msvc
+workspace graph, including normal and build dependencies. It can include
+packages used only at compile time. The license column reports upstream
+Cargo metadata. Each L-number points to a section in LICENSES.txt. Exact
+duplicate texts are printed once with their source references. The files
+also include separate notices for embedded code and data. The bindings'
+Cargo license does not replace the C library license.
+
+COPYRIGHT-library.html is supplied with the Rust compiler for its standard
+library and associated dependencies.
+
+Additional attributions
+
+* NORDIC.txt reproduces the BSD-3-Clause notice for nine company IDs with
+  abbreviated labels from Nordic Semiconductor's Bluetooth Numbers Database.
+  https://github.com/nordicsemi/bluetooth-numbers-database/blob/5c795f597125b7be0d5033fb648e9b6f5e09d9c9/v1/company_ids.json
+* GPUI Kit 1.1.0 AllAssets includes 1,818 Lucide 1.43.0 SVGs. See the full
+  LICENSE-LUCIDE in LICENSES.txt for ISC terms and the list and MIT terms
+  for icons derived from Feather. GPUI Kit also retains 12 SVG names
+  (including Lucide variants and a GitHub mark) in this distribution.
+  @ICONS@
+  These are supplied unchanged by gpui-kit-assets, alongside the Apache-2.0
+  crate code. All trademarks remain with their owners.
+  https://github.com/longbridge/gpui-kit/tree/69b14e8f8481e4e675b179c38dfff33e29b304f5/crates/assets
+* The GPUI platform and Direct3D shader notices include MIT terms for
+  portions adapted from Microsoft Terminal and Eric Lengyel's Slug.
+* This software is based in part on the work of the Independent JPEG Group.
+* See encoding_rs for WHATWG terms, unicode-ident and ICU4X for Unicode
+  terms and AccessKit for the additional Chromium BSD notice.
+
+Supplemental texts
+
+Where the published crate omits a license file, the inventory references
+the corresponding upstream license, a same-revision workspace license,
+or the standard terms specified in the package manifest. For lyon_geom,
+lyon_path, mac, profiling, profiling-procmacros and svg_fmt the Apache-2.0
+option is used. SeaHash 4.1.0 declares MIT and lists ticki and Tom Almeida.
+It has no separate license file or copyright header in the published
+archive. Standard MIT terms are supplied with this author attribution.

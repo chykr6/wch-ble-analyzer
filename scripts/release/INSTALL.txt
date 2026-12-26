@@ -1,0 +1,31 @@
+WCH BLE Analyzer | Windows x64
+Unofficial passive analyzer for BLE 1M advertising channels 37, 38 and 39.
+No vendor drivers, firmware, test data or SDKs are included.
+
+Use wch-ble-gui.exe or wch-ble.exe in this directory. The portable ZIP
+does not update itself. The offline WCH-BLE-Setup.exe installs a Start menu
+shortcut and fixed paths for the current user, without modifying PATH.
+Run this PowerShell command from any working directory after installing.
+
+$cli = "$env:LOCALAPPDATA\Programs\WCH BLE Analyzer\app\wch-ble.exe"
+& $cli --help
+
+The stdio MCP command is the absolute CLI path with argument mcp.
+A guide for other agents is in skills/wch-ble-analyzer/SKILL.md.
+Do not run simultaneous capture clients. Use only authorized traffic.
+
+The installed programs check GitHub Releases in the background on launch
+at most once a day. The updater trusts GitHub HTTPS, the publisher account
+and asset SHA-256 reported by GitHub. No separate code signature is
+provided. Updates wait for idle clients. Keep personal data outside
+the installation folder. To opt out, create an empty updates.disabled
+file in %LOCALAPPDATA%\Programs\WCH BLE Analyzer or set WCH_BLE_NO_UPDATE=1.
+See https://github.com/chykr6/wch-ble-analyzer for details.
+
+Original project code is MIT licensed. See LICENSE.
+Both Windows programs statically link libusb 1.0.27 (LGPL-2.1-or-later).
+You may modify them for your own use and reverse engineer to debug those
+modifications. See notices/LGPL-2.1.txt, notices/RELINK.md and notices/sources
+for the terms, matching library source and instructions. The matching
+application sources are available on the same GitHub release page.
+See notices/README.txt and notices/LICENSES.txt for third-party terms.
