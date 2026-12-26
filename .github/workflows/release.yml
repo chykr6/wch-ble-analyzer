@@ -126,7 +126,9 @@ jobs:
 
           Both executables statically link libusb 1.0.27 (LGPL-2.1-or-later). You may modify them for your own use and reverse engineer them to debug those modifications. See notices/RELINK.md in the package and [the corresponding source at this tag]($env:GITHUB_SERVER_URL/$env:GH_REPO/tree/$tag).
           "@
-          gh release create $tag @files --verify-tag --draft --target $env:COMMIT --title "WCH BLE Analyzer $tag" --notes $notes
+          # The existing tag is authoritative. Supplying target_commitish for an older
+          # workflow revision would also require Workflows write permission.
+          gh release create $tag @files --verify-tag --draft --title "WCH BLE Analyzer $tag" --notes $notes
           $id = gh release view $tag --json databaseId --jq .databaseId
           $draft = gh api "$repo/releases/$id" | ConvertFrom-Json
           if (!$draft.draft -or $draft.tag_name -cne $tag -or $draft.assets.Count -ne 3) {
