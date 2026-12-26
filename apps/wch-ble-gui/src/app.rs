@@ -49,6 +49,9 @@ gpui_kit::actions!(
         InspectDevice,
         ClearDevice,
         ShowSettings,
+        CheckForUpdates,
+        ToggleUpdates,
+        OpenReleaseNotes,
         ShowCapture,
         ToggleNavigation,
         PauseView,
@@ -119,6 +122,8 @@ pub(crate) struct Analyzer {
     pub(crate) page: Page,
     pub(crate) store: Store,
     pub(crate) settings_focus: FocusHandle,
+    pub(crate) settings_scroll: ScrollHandle,
+    pub(crate) updates: crate::views::updates::Updates,
     pub(crate) follow: bool,
     pub(crate) live_limit: usize,
     pub(crate) splits: [Entity<gpui_kit::component::resizable::ResizableState>; 3],
@@ -189,6 +194,8 @@ impl Analyzer {
             analytics: crate::views::analytics::Analytics::new(w, cx),
             page: prefs.startup,
             settings_focus: cx.focus_handle(),
+            settings_scroll: ScrollHandle::default(),
+            updates: Default::default(),
             channel: prefs.channel,
             follow: false,
             live_limit: prefs.limit,
@@ -327,6 +334,9 @@ impl Analyzer {
 
     fn tick(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         self.file_tick(w, cx);
+        if self.page == Page::Settings {
+            self.refresh_updates(cx);
+        }
         if self.store.poll() {
             cx.notify()
         }
@@ -456,7 +466,10 @@ impl Analyzer {
                 self.index(crate::library::Index::Refresh, cx);
                 self.settings_focus.focus(w, cx);
             }
-            Page::Settings => self.settings_focus.focus(w, cx),
+            Page::Settings => {
+                self.refresh_updates(cx);
+                self.settings_focus.focus(w, cx);
+            }
         }
         cx.notify()
     }
@@ -566,7 +579,7 @@ impl Analyzer {
         }));
     }
 }
-fn shortcuts() -> [KeyBinding; 31] {
+fn shortcuts() -> [KeyBinding; 34] {
     [
         KeyBinding::new(
             if cfg!(target_os = "macos") {
@@ -608,6 +621,9 @@ fn shortcuts() -> [KeyBinding; 31] {
         KeyBinding::new("ctrl-shift-backspace", ClearDevice, Some("Analyzer")),
         KeyBinding::new("ctrl-1", ShowCapture, Some("Analyzer")),
         KeyBinding::new("ctrl-2", ShowSettings, Some("Analyzer")),
+        KeyBinding::new("ctrl-u", CheckForUpdates, Some("Settings")),
+        KeyBinding::new("ctrl-shift-u", ToggleUpdates, Some("Settings")),
+        KeyBinding::new("ctrl-r", OpenReleaseNotes, Some("Settings")),
         KeyBinding::new("ctrl-b", ToggleNavigation, Some("Analyzer")),
         KeyBinding::new("ctrl-shift-p", PauseView, Some("Capture")),
         KeyBinding::new("f6", Tail, Some("Capture")),

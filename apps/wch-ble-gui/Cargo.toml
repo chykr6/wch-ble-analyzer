@@ -1,10 +1,11 @@
 [package]
 name = "wch-ble-gui"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 license = "MIT"
 
 [dependencies]
+wch-ble-update={path="../../crates/wch-ble-update"}
 gpui-kit="=1.1.0"
 
 wch-ble-core={path="../../crates/wch-ble-core"}

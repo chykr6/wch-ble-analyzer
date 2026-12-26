@@ -1,5 +1,5 @@
 use crate::{
-    app::{Analyzer, files::file_picker},
+    app::{Analyzer, CheckForUpdates, OpenReleaseNotes, ToggleUpdates, files::file_picker},
     components::{col, label, row},
     settings::{Appearance, CHANNELS, LIMITS, Language, Page, Preferences},
     theme::Colors,
@@ -9,11 +9,19 @@ use gpui_kit::{
     component::{
         Icon, Selectable, Sizable,
         button::{Button, ButtonVariants},
+        scroll::ScrollableElement,
         tooltip::Tooltip,
     },
     prelude::*,
     *,
 };
+
+pub(super) fn field(name: String) -> Div {
+    row()
+        .min_h_10()
+        .gap_2()
+        .child(div().w_48().flex_shrink_0().child(name))
+}
 
 impl Analyzer {
     pub(super) fn toggle_navigation(&mut self, w: &mut Window, cx: &mut Context<Self>) {
@@ -94,7 +102,6 @@ impl Analyzer {
 
     pub(super) fn settings(&self, c: Colors, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let p = &self.prefs;
-        let field = |name: String| row().h_10().gap_2().child(div().w(px(178.)).child(name));
         let heading = |name: String| {
             div()
                 .mt_3()
@@ -134,22 +141,54 @@ impl Analyzer {
             .as_ref()
             .map(|d| d.display().to_string())
             .unwrap_or_else(|| tr!("default_folder"));
-        col()
+        let contents = col()
             .id("settings-view")
+            .key_context("Settings")
+            .tab_group()
             .track_focus(&self.settings_focus)
+            .on_action(cx.listener(|s, _: &CheckForUpdates, _, cx| {
+                s.settings_scroll.set_offset(Default::default());
+                s.check_for_updates(cx);
+                cx.notify();
+            }))
+            .on_action(cx.listener(|s, _: &ToggleUpdates, _, cx| {
+                s.settings_scroll.set_offset(Default::default());
+                s.toggle_updates(cx);
+                cx.notify();
+            }))
+            .on_action(cx.listener(|s, _: &OpenReleaseNotes, _, cx| {
+                cx.open_url(&s.updates.notes_url());
+            }))
             .size_full()
             .overflow_y_scroll()
-            .p_6()
+            .track_scroll(&self.settings_scroll)
             .child(
                 col()
-                    .max_w(px(780.))
+                    .max_w(rems(52.))
+                    .p_6()
                     .flex_shrink_0()
                     .child(
-                        div()
-                            .text_xl()
-                            .font_weight(FontWeight::SEMIBOLD)
+                        row()
+                            .justify_between()
                             .mb_3()
-                            .child(tr!("settings")),
+                            .child(
+                                div()
+                                    .text_xl()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(tr!("settings")),
+                            )
+                            .child(
+                                choice(
+                                    "reset",
+                                    tr!("reset"),
+                                    false,
+                                    Preferences {
+                                        labels: p.labels.clone(),
+                                        ..Preferences::default()
+                                    },
+                                )
+                                .tooltip(tr!("reset_preferences_hint")),
+                            ),
                     )
                     .child(choices!(
                         language,
@@ -180,6 +219,8 @@ impl Analyzer {
                             ("startup-settings", tr!("settings"), Page::Settings)
                         ]
                     ))
+                    .child(heading(tr!("updates")))
+                    .child(self.update_section(c, cx))
                     .child(heading(tr!("next_capture")))
                     .child(choices!(
                         channel,
@@ -270,26 +311,12 @@ impl Analyzer {
                                     cx.listener(|s, _, w, cx| s.navigate(Page::History, w, cx)),
                                 ),
                         ),
-                    )
-                    .child(heading(tr!("about")))
-                    .child(
-                        row()
-                            .justify_between()
-                            .child(tr!(
-                                "version",
-                                title = tr!("title"),
-                                version = env!("CARGO_PKG_VERSION")
-                            ))
-                            .child(choice(
-                                "reset",
-                                tr!("reset"),
-                                false,
-                                Preferences {
-                                    labels: p.labels.clone(),
-                                    ..Preferences::default()
-                                },
-                            )),
                     ),
-            )
+            );
+        div()
+            .relative()
+            .size_full()
+            .child(contents)
+            .vertical_scrollbar(&self.settings_scroll)
     }
 }

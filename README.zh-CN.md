@@ -10,13 +10,15 @@
 
 ## 安装 Windows x64 版
 
-[下载安装程序](https://github.com/chykr6/wch-ble-analyzer/releases/latest/download/WCH-BLE-Setup.exe)，或从[发布页](https://github.com/chykr6/wch-ble-analyzer/releases/latest)获取便携 ZIP 和 SHA-256 校验清单。建议使用带 .NET Framework 4.8 的 Windows 10/11 x64。本项目为独立的非官方实现，不含厂商驱动、固件或 SDK。分析仪被动监听，不能发送 BLE 数据或充当中心设备。
+[下载安装程序](https://github.com/chykr6/wch-ble-analyzer/releases/latest/download/WCH-BLE-Setup.exe)，或从[发布页](https://github.com/chykr6/wch-ble-analyzer/releases/latest)获取便携 ZIP 和 SHA-256 校验清单。建议使用 Windows 10/11 x64。从 v0.1.1 起，离线安装器和更新器均为 Rust 原生程序。本项目为独立的非官方实现，不含厂商驱动、固件或 SDK。分析仪被动监听，不能发送 BLE 数据或充当中心设备。
 
 在当前用户下运行离线安装程序，从开始菜单打开 **WCH BLE Analyzer**。其他项目可在任意目录使用安装版 CLI 或[代理操作指南](.agents/skills/wch-ble-analyzer/SKILL.md)，无需 Rust 环境。可参考 [CLI](#cli) 和 [MCP](#mcp)。
 
-安装版启动时每天最多检查一次 GitHub 稳定版。后台下载并核对 SHA-256，等客户端退出后更新。信任来源为 GitHub HTTPS 和发布账户，程序未做独立代码签名。设置 `WCH_BLE_NO_UPDATE=1` 或在 `%LOCALAPPDATA%\Programs\WCH BLE Analyzer` 创建 `updates.disabled` 可关闭检查。便携 ZIP 不自动联网。详见[安装与发布说明](docs/RELEASE.md)。
+静默安装请运行 `WCH-BLE-Setup.exe --quiet`。沿用 v0.1.0 的安装路径、CLI 和 MCP 命令。打开**设置**（Ctrl+2）可查看版本、安装类型、上次检查时间与结果及发布说明。安装版启动时每 24 小时最多自动检查一次 GitHub 正式版。下载并核对 SHA-256 后最多等待六小时，等安装版 GUI、CLI 和 MCP 全部退出再切换，不会主动停止采集。程序未签名，信任来源为 GitHub HTTPS 和发布账户。
 
-自写代码按 [MIT](LICENSE) 授权。两个程序均静态链接 libusb 1.0.27（LGPL-2.1-or-later），允许为自用而修改，以及为调试这些修改而进行逆向工程。包内附 `notices/RELINK.md`、对应库源码与第三方条款，应用源码见同一发布页。
+可在设置中关闭自动更新，也可在 `%LOCALAPPDATA%\Programs\WCH BLE Analyzer` 创建空文件 `updates.disabled`，或在启动前设置 `WCH_BLE_NO_UPDATE=1`。环境变量优先。手动检查不受每日限制，关闭自动更新时只查询版本信息。便携版和开发构建只在用户主动操作时访问 GitHub，不安装更新。详见[安装与发布说明](docs/RELEASE.md)。
+
+自写代码按 [MIT](LICENSE) 授权。GUI 和 CLI 均静态链接 libusb 1.0.27（LGPL-2.1-or-later），允许为自用而修改，以及为调试这些修改而进行逆向工程。包内附 `notices/RELINK.md`、对应库源码与第三方条款，应用源码见同一发布页。
 
 ## 构建与启动
 
@@ -75,6 +77,7 @@ Windows 偏好保存在 `%APPDATA%\wch-ble-analyzer\settings.json`。配置损�
 | 快捷键 | 操作 |
 | --- | --- |
 | Ctrl+1 / Ctrl+2 | 抓包 / 设置 |
+| Ctrl+U / Ctrl+Shift+U / Ctrl+R | 设置页内立即检查 / 切换自动更新（仅安装版） / 打开发布说明 |
 | Ctrl+3 / Ctrl+4 | 设备概览 / 分析 |
 | Ctrl+5 | 历史与恢复 |
 | Ctrl+Shift+S | 保存完整会话 |

@@ -10,13 +10,15 @@ Capture legacy BLE advertisements on channels 37, 38 and 39 simultaneously with 
 
 ## Install on Windows x64
 
-[Download the installer](https://github.com/chykr6/wch-ble-analyzer/releases/latest/download/WCH-BLE-Setup.exe) or get the portable ZIP and SHA-256 checksums from [Releases](https://github.com/chykr6/wch-ble-analyzer/releases/latest). Windows 10/11 x64 with .NET Framework 4.8 is recommended. This independent project is unaffiliated with WCH. It includes no vendor driver, firmware or SDK. The analyzer listens passively. It cannot send BLE packets or act as a central.
+[Download the installer](https://github.com/chykr6/wch-ble-analyzer/releases/latest/download/WCH-BLE-Setup.exe) or get the portable ZIP and SHA-256 checksums from [Releases](https://github.com/chykr6/wch-ble-analyzer/releases/latest). Use Windows 10/11 x64. From v0.1.1 the offline installer and updater are native Rust applications. This independent project is unaffiliated with WCH. It includes no vendor driver, firmware or SDK. The analyzer listens passively. It cannot send BLE packets or act as a central.
 
 Run the offline installer under your own account. Open **WCH BLE Analyzer** from Start. Other projects can use the installed CLI or [agent guide](.agents/skills/wch-ble-analyzer/SKILL.md) from any directory. No Rust setup is required. See [CLI](#cli) and [MCP](#mcp).
 
-Installed clients check the stable GitHub release on launch at most daily. After download and SHA-256 verification, the update waits for clients to exit. This trusts GitHub HTTPS and the publisher account. The binaries are unsigned. To disable checks, set `WCH_BLE_NO_UPDATE=1` or create `updates.disabled` in `%LOCALAPPDATA%\Programs\WCH BLE Analyzer`. The portable ZIP stays offline. See the [installation and release guide (Chinese)](docs/RELEASE.md).
+For an unattended install run `WCH-BLE-Setup.exe --quiet`. The installation path, CLI and MCP command are unchanged from v0.1.0. In **Settings** (Ctrl+2), see the version, installation type, last check and release notes. Installed clients check GitHub Releases for a newer stable version on launch at most once every 24 hours. After verifying the download and SHA-256, the updater waits up to six hours for the installed GUI, CLI and MCP clients to exit. It never stops a capture. The binaries are unsigned. This trusts GitHub HTTPS and the publisher account.
 
-Original code uses the [MIT license](LICENSE). Both executables statically link libusb 1.0.27 (LGPL-2.1-or-later). You may modify them for your own use and reverse engineer them to debug those modifications. See `notices/RELINK.md` and the bundled sources and third-party terms. Application sources are on the same release page.
+Turn off automatic updates in Settings, create an empty `updates.disabled` in `%LOCALAPPDATA%\Programs\WCH BLE Analyzer` or set `WCH_BLE_NO_UPDATE=1` before launch. The environment setting takes precedence. Manual checks bypass the daily timer. With automatic updates off, they fetch only version information. Portable and development builds contact GitHub only on request and never install updates. See the [installation and release guide (Chinese)](docs/RELEASE.md).
+
+Original code uses the [MIT license](LICENSE). The GUI and CLI statically link libusb 1.0.27 (LGPL-2.1-or-later). You may modify them for your own use and reverse engineer them to debug those modifications. See `notices/RELINK.md` and the bundled sources and third-party terms. Application sources are on the same release page.
 
 ## Build and run
 
@@ -75,6 +77,7 @@ Windows stores preferences in `%APPDATA%\wch-ble-analyzer\settings.json`. If the
 | Shortcut | Action |
 | --- | --- |
 | Ctrl+1 / Ctrl+2 | Capture / Settings |
+| Ctrl+U / Ctrl+Shift+U / Ctrl+R | In Settings, check now / toggle automatic updates (installed only) / open release notes |
 | Ctrl+3 / Ctrl+4 | Overview / Analytics |
 | Ctrl+5 | History and recovery |
 | Ctrl+Shift+S | Save full session |

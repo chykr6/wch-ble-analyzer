@@ -63,8 +63,10 @@ jobs:
       - run: cargo fetch --locked --target x86_64-pc-windows-msvc
       - run: cargo clippy --workspace --all-targets --release --locked
       - run: cargo test --workspace --release --locked
-      - run: cargo build --release --locked
-      - run: ./scripts/release/Package.ps1 -Tag $env:RELEASE_TAG -OutDir "$env:RUNNER_TEMP\dist"
+      - name: Build the clients, Rust installer and updater
+        run: cargo build --workspace --release --locked
+      - name: Package and test the isolated Windows installation and rollback
+        run: ./scripts/release/Package.ps1 -Tag $env:RELEASE_TAG -OutDir "$env:RUNNER_TEMP\dist"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: upload
         with:
@@ -122,9 +124,9 @@ jobs:
           $notes = @"
           Unofficial Windows x64 build for passive BLE 1M advertising capture on channels 37–39 with the official WCH driver. The installer and executables are unsigned.
 
-          The installed GUI and CLI check GitHub Releases on launch at most once a day. Updates download in the background and apply after both programs exit. The updater trusts GitHub HTTPS, the publisher account and the SHA-256 digest GitHub reports for the asset. Set WCH_BLE_NO_UPDATE=1 to opt out. The portable ZIP does not update itself.
+          The Rust installer runs offline. Existing v0.1.0 installations can use the same update channel. Manage updates or check manually in Settings (Ctrl+2). Installed clients automatically check GitHub Releases on launch at most once a day. Updates wait for GUI, CLI and MCP sessions to exit. Set WCH_BLE_NO_UPDATE=1 to disable automatic updates. Portable builds only check on request. The updater trusts GitHub HTTPS, the publisher account and the SHA-256 digest GitHub reports for the asset.
 
-          Both executables statically link libusb 1.0.27 (LGPL-2.1-or-later). You may modify them for your own use and reverse engineer them to debug those modifications. See notices/RELINK.md in the package and [the corresponding source at this tag]($env:GITHUB_SERVER_URL/$env:GH_REPO/tree/$tag).
+          The GUI and CLI statically link libusb 1.0.27 (LGPL-2.1-or-later). You may modify them for your own use and reverse engineer them to debug those modifications. See notices/RELINK.md in the package and [the corresponding source at this tag]($env:GITHUB_SERVER_URL/$env:GH_REPO/tree/$tag).
           "@
           # The existing tag is authoritative. Supplying target_commitish for an older
           # workflow revision would also require Workflows write permission.

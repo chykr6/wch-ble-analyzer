@@ -1,4 +1,4 @@
-//! Shared build script support for the two Windows executables.
+//! Shared build script support for the Windows executables.
 use std::{env, fs, path::PathBuf, process::Command};
 
 pub fn embed(bin: &str, description: &str) {
@@ -18,7 +18,8 @@ pub fn embed(bin: &str, description: &str) {
         .map(|path| PathBuf::from(path).with_file_name("rc.exe"))
         .filter(|path| path.is_file())
         .unwrap_or_else(|| PathBuf::from("rc.exe"));
-    let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    let out = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join(bin);
+    fs::create_dir_all(&out).expect("Cannot stage Windows resources");
     let [major, minor, patch] = [
         env!("CARGO_PKG_VERSION_MAJOR"),
         env!("CARGO_PKG_VERSION_MINOR"),

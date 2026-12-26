@@ -15,6 +15,8 @@ mod theme;
 mod views;
 
 fn main() {
-    wch_ble_core::check_installed_update();
+    let _ = std::thread::Builder::new()
+        .name("update-launcher".into())
+        .spawn(wch_ble_core::check_installed_update);
     app::run();
 }

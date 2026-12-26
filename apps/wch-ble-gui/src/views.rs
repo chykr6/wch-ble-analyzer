@@ -8,3 +8,4 @@ mod overview;
 mod packet_tools;
 pub(crate) mod plot;
 mod settings;
+pub(crate) mod updates;

@@ -6,8 +6,7 @@ pub mod analytics;
 mod capture_tests;
 pub mod diagnostics;
 pub mod integrity;
-mod update;
-pub use update::check_installed_update;
+pub use wch_ble_update::check_installed_update;
 #[cfg(windows)]
 mod native;
 use diagnostics::{Event, Frame, Monitor};

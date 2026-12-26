@@ -7,8 +7,8 @@ if ((Test-Path Env:WCH_EXAMPLES) -or (Test-Path Env:GPUI_SHADERS_DIR)) {
 
 $env:RUSTUP_TOOLCHAIN = 'stable-x86_64-pc-windows-msvc'
 if ($InstallToolchain) {
-    rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --component rustfmt,clippy --no-self-update
-    if ($LASTEXITCODE -ne 0) { throw 'Failed to install stable Rust with rustfmt and Clippy.' }
+    rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --component rustfmt,clippy,rust-docs --no-self-update
+    if ($LASTEXITCODE -ne 0) { throw 'Failed to install stable Rust with rustfmt, Clippy and notices.' }
 }
 rustc -vV | Tee-Object -Variable versionInfo
 if ($LASTEXITCODE -ne 0 -or $versionInfo -notcontains 'host: x86_64-pc-windows-msvc') {

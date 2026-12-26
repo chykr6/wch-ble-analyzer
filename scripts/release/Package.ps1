@@ -15,45 +15,58 @@ $stage = Join-Path ([IO.Path]::GetTempPath()) ("wch-pkg-" + [guid]::NewGuid().To
 $payload = Join-Path $stage 'payload'
 $zip = Join-Path $dest "WCH-BLE-Analyzer-$Tag-windows-x64.zip"
 $setup = Join-Path $dest 'WCH-BLE-Setup.exe'
-$csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+$originalZip = $env:WCH_TEST_ZIP
 Push-Location $root
 try {
     $meta = cargo metadata --format-version 1 --no-deps --offline --locked | ConvertFrom-Json
-    if ($meta.packages.Count -ne 3 -or ($meta.packages | Where-Object version -CNE $version)) {
+    if ($meta.packages.Count -ne 4 -or ($meta.packages | Where-Object version -CNE $version)) {
         throw 'Workspace version mismatch.'
     }
     New-Item -ItemType Directory $payload, $dest | Out-Null
-    foreach ($exe in 'wch-ble.exe','wch-ble-gui.exe') {
+    foreach ($exe in 'wch-ble.exe','wch-ble-gui.exe','Update.exe','WCH-BLE-Setup.exe') {
         $file = Get-Item -LiteralPath (Join-Path $meta.target_directory "release\$exe")
-        if ($file.VersionInfo.ProductVersion -cne $version -or $file.VersionInfo.OriginalFilename -cne $exe) {
+        if ($file.VersionInfo.ProductVersion -cne $version -or $file.VersionInfo.OriginalFilename -cne $exe -or
+            $file.VersionInfo.ProductName -cne 'WCH BLE Analyzer') {
             throw "Wrong binary version or identity for $exe"
         }
-        Copy-Item -LiteralPath $file.FullName -Destination $payload
+        if ($exe -ceq 'WCH-BLE-Setup.exe') {
+            Copy-Item -LiteralPath $file.FullName -Destination $setup
+        } else {
+            Copy-Item -LiteralPath $file.FullName -Destination $payload
+        }
     }
     Copy-Item -LiteralPath LICENSE, scripts/release/INSTALL.txt -Destination $payload
     New-Item -ItemType Directory "$payload\skills\wch-ble-analyzer" | Out-Null
     Copy-Item -LiteralPath .agents/skills/wch-ble-analyzer/SKILL.md -Destination "$payload\skills\wch-ble-analyzer"
     python -I scripts/release/notices.py --out $payload
 
-    @"
-using System.Reflection;
-[assembly: AssemblyVersion("$version")]
-[assembly: AssemblyInformationalVersion("$version")]
-"@ | Set-Content -LiteralPath "$stage\Version.cs" -Encoding ascii
-    $common = @('/nologo', '/utf8output', '/platform:x64', '/optimize+', '/codepage:65001', '/win32icon:assets\wch-ble.ico',
-        '/r:System.IO.Compression.dll', '/r:System.Web.Extensions.dll', '/r:System.Windows.Forms.dll',
-        'tools\windows\Setup.cs', "$stage\Version.cs")
-    & $csc /target:winexe "/out:$payload\Update.exe" @common
     [IO.Compression.ZipFile]::CreateFromDirectory($payload, $zip)
-    & $csc /target:winexe "/resource:$zip,package.zip" "/out:$setup" @common
-    & $csc /target:exe /main:SetupTests "/out:$stage\SetupTests.exe" @common tools\windows\SetupTests.cs
-    & "$stage\SetupTests.exe" "$stage\test" $zip
+    if ((Get-Item -LiteralPath $zip).Length -gt 128MB) { throw 'Package exceeds updater limit.' }
+    # The Rust setup reader verifies the exact release ZIP before extraction.
+    $data = [IO.File]::ReadAllBytes($zip)
+    $stream = [IO.File]::Open($setup, [IO.FileMode]::Append)
+    try {
+        $stream.Write($data)
+        $stream.Write([Security.Cryptography.SHA256]::HashData($data))
+        $stream.Write([BitConverter]::GetBytes($data.LongLength))
+        $stream.Write([Text.Encoding]::ASCII.GetBytes('WCHZIP01'))
+    } finally {
+        $stream.Dispose()
+    }
+    $env:WCH_TEST_ZIP = $zip
+    cargo test -p wch-ble-update --lib --release --locked --offline install::tests::packaged_upgrade -- --ignored --exact |
+        Tee-Object -Variable results
+    if ($LASTEXITCODE -or !($results -match '^test result: ok\. 1 passed;')) {
+        throw 'The package installation and rollback test must pass.'
+    }
+    & "$PSScriptRoot/tests/Test-Setup.ps1" -Setup $setup -Version $version
     $sums = foreach ($asset in $setup, $zip) {
         (Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + [IO.Path]::GetFileName($asset)
     }
     $sums | Set-Content -LiteralPath "$dest\SHA256SUMS.txt" -Encoding utf8NoBOM
     $sums
 } finally {
+    $env:WCH_TEST_ZIP = $originalZip
     Pop-Location
     if ((Test-Path -LiteralPath $stage) -and ([IO.Path]::GetDirectoryName($stage) -eq [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetTempPath())) -and
         ([IO.Path]::GetFileName($stage) -match '^wch-pkg-[0-9a-f]{32}$')) {
