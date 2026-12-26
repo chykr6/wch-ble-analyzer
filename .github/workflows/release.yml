@@ -3,11 +3,20 @@ name: Windows release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing stable release tag to rebuild
+        required: true
+        type: string
 
 permissions: {}
 
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 defaults:
@@ -16,7 +25,7 @@ defaults:
 
 jobs:
   build:
-    if: github.event.deleted == false
+    if: (github.event_name == 'push' && !github.event.deleted) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: windows-2025
     timeout-minutes: 120
     permissions:
@@ -27,12 +36,12 @@ jobs:
     steps:
       - name: Require a stable version tag
         run: |
-          if ($env:GITHUB_REF_NAME -cnotmatch '\Av(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}\z') {
+          if ($env:RELEASE_TAG -cnotmatch '\Av(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}\z') {
             throw 'Expected a tag of the form vX.Y.Z'
           }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event_name == 'push' && github.sha || format('refs/tags/{0}', inputs.tag) }}
           persist-credentials: false
       - name: Match every workspace package to the tag before installing build tools
         id: validate
@@ -43,7 +52,7 @@ jobs:
             throw 'Incomplete Cargo workspace metadata'
           }
           foreach ($package in $meta.packages) {
-            if ("v$($package.version)" -cne $env:GITHUB_REF_NAME) {
+            if ("v$($package.version)" -cne $env:RELEASE_TAG) {
               throw "Tag does not match $($package.name) $($package.version)"
             }
           }
@@ -55,14 +64,14 @@ jobs:
       - run: cargo clippy --workspace --all-targets --release --locked
       - run: cargo test --workspace --release --locked
       - run: cargo build --release --locked
-      - run: ./scripts/release/Package.ps1 -Tag $env:GITHUB_REF_NAME -OutDir "$env:RUNNER_TEMP\dist"
+      - run: ./scripts/release/Package.ps1 -Tag $env:RELEASE_TAG -OutDir "$env:RUNNER_TEMP\dist"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: upload
         with:
           name: windows-x64-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/dist/WCH-BLE-Setup.exe
-            ${{ runner.temp }}/dist/WCH-BLE-Analyzer-${{ github.ref_name }}-windows-x64.zip
+            ${{ runner.temp }}/dist/WCH-BLE-Analyzer-${{ env.RELEASE_TAG }}-windows-x64.zip
             ${{ runner.temp }}/dist/SHA256SUMS.txt
           if-no-files-found: error
           compression-level: 0
@@ -89,7 +98,7 @@ jobs:
           COMMIT: ${{ needs.build.outputs.commit }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          $tag = $env:GITHUB_REF_NAME
+          $tag = $env:RELEASE_TAG
           $repo = "repos/$env:GH_REPO"
           $files = 'WCH-BLE-Setup.exe', "WCH-BLE-Analyzer-$tag-windows-x64.zip", 'SHA256SUMS.txt'
           $sums = Get-Content -LiteralPath SHA256SUMS.txt
@@ -104,7 +113,7 @@ jobs:
             $digests[$file] = "sha256:$hash"
           }
           function Confirm-ReleaseTag {
-            $sha = gh api "$repo/commits/tags/$tag" --jq .sha
+            $sha = gh api "$repo/commits/refs/tags/$tag" --jq .sha
             if ($sha -cne $env:COMMIT) { throw 'Release tag changed since checkout' }
           }
           Confirm-ReleaseTag

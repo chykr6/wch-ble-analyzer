@@ -49,6 +49,8 @@ $tag = 'v' + (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).pa
 
 发布者先同步三个清单版本和锁文件，审查源码、声明和测试。仅在公开仓库对应提交上创建并推送新的 `vX.Y.Z` 标签。普通分支推送和 PR 不会发布。[工作流](../.github/workflows/release.yml) 先核对版本，在只读 Windows 任务中构建并测试安装包。单独的发布任务核对附件散列和标签指向，上传草稿，复查 GitHub 返回的三个摘要后才公开。同一标签已有草稿或发布时拒绝覆盖。
 
+如标签已创建而工作流自身需要修正，可在修复后的 main 上手动运行 Windows release，填入原标签。手动入口检出该标签的源码并核对完整 `refs/tags/...` 指向，保持原有版本和提交不变。
+
 两个程序都静态链接 libusb 1.0.27（LGPL-2.1-or-later）。允许为自用而修改及为调试这些修改而逆向。安装目录下的 `app\notices` 或便携包的 `notices` 包含许可、清单、对应库源码和 [重链接步骤模板](../scripts/release/RELINK.md.in)。对应应用源码可从该标签发布页获取。第三方内容保留各自许可。
 
 ## 实现依据
